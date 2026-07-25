@@ -1,28 +1,42 @@
-import { getOpenAI } from './openaiClient.js'
+import { getGemini } from './geminiClient.js'
 import { config } from '../config.js'
+
+// Convert OpenAI-style messages ([{role,content}]) into Gemini's shape:
+// the system message becomes `systemInstruction`; the rest become `contents`
+// with role 'user' | 'model'.
+function toGemini(messages) {
+  const system = messages.find((m) => m.role === 'system')?.content
+  const contents = messages
+    .filter((m) => m.role !== 'system')
+    .map((m) => ({
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: m.content }],
+    }))
+  return { system, contents }
+}
 
 // Non-streaming chat completion.
 export async function chat(messages) {
-  const client = getOpenAI()
-  const res = await client.chat.completions.create({
+  const ai = getGemini()
+  const { system, contents } = toGemini(messages)
+  const res = await ai.models.generateContent({
     model: config.chatModel,
-    messages,
-    temperature: 0.2,
+    contents,
+    config: { systemInstruction: system, temperature: 0.2 },
   })
-  return res.choices[0]?.message?.content ?? ''
+  return res.text ?? ''
 }
 
-// Streaming chat completion — yields content deltas as they arrive.
+// Streaming chat completion — yields text deltas as they arrive.
 export async function* chatStream(messages) {
-  const client = getOpenAI()
-  const stream = await client.chat.completions.create({
+  const ai = getGemini()
+  const { system, contents } = toGemini(messages)
+  const stream = await ai.models.generateContentStream({
     model: config.chatModel,
-    messages,
-    temperature: 0.2,
-    stream: true,
+    contents,
+    config: { systemInstruction: system, temperature: 0.2 },
   })
-  for await (const part of stream) {
-    const delta = part.choices[0]?.delta?.content
-    if (delta) yield delta
+  for await (const chunk of stream) {
+    if (chunk.text) yield chunk.text
   }
 }

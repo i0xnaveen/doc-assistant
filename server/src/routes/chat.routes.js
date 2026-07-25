@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { answerQuestion, answerQuestionStream } from '../services/chat.js'
+import { cleanErrorMessage } from '../util/errorMessage.js'
 
 export const chatRouter = Router()
 
@@ -17,7 +18,7 @@ chatRouter.post('/', async (req, res) => {
       return res.json(await answerQuestion(question.trim()))
     } catch (err) {
       console.error('Chat failed:', err)
-      return res.status(500).json({ error: err.message })
+      return res.status(500).json({ error: cleanErrorMessage(err) })
     }
   }
 
@@ -36,7 +37,7 @@ chatRouter.post('/', async (req, res) => {
     await answerQuestionStream(question.trim(), emit)
   } catch (err) {
     console.error('Chat failed:', err)
-    emit('error', { error: err.message })
+    emit('error', { error: cleanErrorMessage(err) })
   } finally {
     res.end()
   }

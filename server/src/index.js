@@ -16,7 +16,7 @@ app.use('/api/documents', documentsRouter)
 
 app.listen(config.port, () => {
   console.log(`🚀 doc-assistant API listening on http://localhost:${config.port}`)
-  if (!config.openaiApiKey) {
-    console.warn('⚠️  OPENAI_API_KEY is not set — embeddings and chat will fail.')
+  if (!config.geminiApiKey) {
+    console.warn('⚠️  GEMINI_API_KEY is not set — embeddings and chat will fail.')
   }
 })

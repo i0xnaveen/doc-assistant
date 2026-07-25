@@ -5,7 +5,7 @@ files. Local RAG ("chat with your documents"), built **from scratch** (no RAG fr
 
 See [PLAN.md](./PLAN.md) for the full design and roadmap.
 
-**Stack:** React + Vite (frontend) · Node.js / Express (plain JS, ESM) · Postgres + pgvector · OpenAI.
+**Stack:** React + Vite (frontend) · Node.js / Express (plain JS, ESM) · Postgres + pgvector · Google Gemini.
 
 ---
 
@@ -21,7 +21,7 @@ docker compose up -d db
 
 ```bash
 cd server
-cp .env.example .env         # then put your OPENAI_API_KEY in .env
+cp .env.example .env         # then put your GEMINI_API_KEY in .env
 npm install
 npm run migrate              # creates the vector extension + tables
 npm run dev                  # API on http://localhost:3001

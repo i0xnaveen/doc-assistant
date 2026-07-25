@@ -44,8 +44,8 @@ Generation) "chat with your documents" app.
 | Backend            | Node.js 20+ / **JavaScript (ESM)** / **Express** | same                     |
 | RAG pipeline       | **From scratch** — your own loaders, chunker, retriever (no framework) | same |
 | Vector DB          | **pgvector** (Postgres via Docker)      | same (or LanceDB embedded)        |
-| Embeddings         | OpenAI `text-embedding-3-small`         | `@xenova/transformers` MiniLM (local) |
-| LLM                | OpenAI `gpt-4o-mini`                     | **Ollama** (e.g. `llama3.1`)      |
+| Embeddings         | Gemini `text-embedding-004` (768-dim)   | `@xenova/transformers` MiniLM (local) |
+| LLM                | Gemini `gemini-2.5-flash`               | **Ollama** (e.g. `llama3.1`)      |
 | File parsing       | `pdf-parse` (pdf), `mammoth` (docx), `fs` (txt/md/code), `csv-parse` | same |
 | Chunking           | Custom `splitText()` — split on paragraphs/sentences, ~1000 chars + overlap | same |
 | Streaming          | Server-Sent Events (SSE)                | same                              |
@@ -66,7 +66,7 @@ drudgery (file parsing), and write the rest.
 
 - `express` — HTTP server + SSE streaming
 - `pg` — Postgres client (+ the `pgvector` extension for the vector column)
-- `openai` — embeddings + chat completions *(or the `ollama` client for local mode)*
+- `@google/genai` — Gemini embeddings + chat *(or the `ollama` client for local mode)*
 - `@xenova/transformers` — local embeddings (private mode)
 - `pdf-parse` — PDF text extraction
 - `mammoth` — DOCX text extraction
@@ -155,7 +155,7 @@ doc-assistant/
 
 - Node.js 20+
 - Docker (for Postgres + pgvector) — `docker-compose up`
-- An OpenAI API key **or** Ollama installed locally (for the private mode)
+- A Gemini API key (free — https://aistudio.google.com/apikey) **or** Ollama installed locally (for the private mode)
 
 ---
 
