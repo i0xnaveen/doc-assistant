@@ -1,0 +1,20 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: docuchat-db
+    environment:
+      POSTGRES_USER: docuser
+      POSTGRES_PASSWORD: docpass
+      POSTGRES_DB: docuchat
+    ports:
+      - "5432:5432"
+    volumes:
+      - docuchat_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U docuser -d docuchat"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  docuchat_pgdata:
