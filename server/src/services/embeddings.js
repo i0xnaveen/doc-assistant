@@ -16,6 +16,7 @@ export async function embed(texts) {
     const res = await ai.models.embedContent({
       model: config.embeddingModel,
       contents: batch,
+      config: { outputDimensionality: config.embeddingDimension },
     })
     const vectors = res.embeddings ?? []
 
@@ -26,6 +27,7 @@ export async function embed(texts) {
         const single = await ai.models.embedContent({
           model: config.embeddingModel,
           contents: text,
+          config: { outputDimensionality: config.embeddingDimension },
         })
         out.push(single.embeddings[0].values)
       }

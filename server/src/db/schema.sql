@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS chunks (
   document_id  BIGINT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
   chunk_index  INT NOT NULL,
   content      TEXT NOT NULL,
-  -- Gemini text-embedding-004 outputs 768-dim vectors (see config.js).
+  -- Gemini gemini-embedding-001 requested at 768 dims (see config.js).
   embedding    vector(768),
   metadata     JSONB NOT NULL DEFAULT '{}'::jsonb
 );

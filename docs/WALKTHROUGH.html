@@ -1,0 +1,726 @@
+<title>DocuChat — Code Walkthrough</title>
+<style>
+  :root {
+    --bg: #f5f7fa; --surface: #ffffff; --surface-2: #eef1f6; --border: #e1e6ee;
+    --text: #1a2030; --muted: #57617a;
+    --accent: #3a6fd8; --accent-soft: rgba(58,111,216,.10);
+    --ingest: #a5620f; --ingest-soft: rgba(165,98,15,.10);
+    --code-bg: #0f1522; --code-text: #d5dced; --code-comment: #7f8ca6; --code-border: #1e2740;
+    --radius: 12px;
+    --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0c0f16; --surface: #131822; --surface-2: #1a2231; --border: #242e3f;
+      --text: #e6e9f0; --muted: #97a2b8;
+      --accent: #6a9bff; --accent-soft: rgba(106,155,255,.14);
+      --ingest: #e0a44e; --ingest-soft: rgba(224,164,78,.13);
+    }
+  }
+  :root[data-theme="light"] {
+    --bg: #f5f7fa; --surface: #ffffff; --surface-2: #eef1f6; --border: #e1e6ee;
+    --text: #1a2030; --muted: #57617a;
+    --accent: #3a6fd8; --accent-soft: rgba(58,111,216,.10);
+    --ingest: #a5620f; --ingest-soft: rgba(165,98,15,.10);
+  }
+  :root[data-theme="dark"] {
+    --bg: #0c0f16; --surface: #131822; --surface-2: #1a2231; --border: #242e3f;
+    --text: #e6e9f0; --muted: #97a2b8;
+    --accent: #6a9bff; --accent-soft: rgba(106,155,255,.14);
+    --ingest: #e0a44e; --ingest-soft: rgba(224,164,78,.13);
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); line-height: 1.7; -webkit-font-smoothing: antialiased; }
+  .page { max-width: 1180px; margin: 0 auto; padding: 2.5rem 1.5rem 5rem; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  h1, h2, h3, h4 { text-wrap: balance; }
+  :not(pre) > code { font-family: var(--font-mono); background: var(--surface-2); padding: .1rem .35rem; border-radius: 5px; font-size: .86em; border: 1px solid var(--border); }
+
+  /* Hero */
+  .hero { margin-bottom: 3rem; }
+  .eyebrow { font-family: var(--font-mono); font-size: .72rem; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+  .hero h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.05; letter-spacing: -.02em; margin: .5rem 0 .85rem; font-weight: 800; }
+  .lead { font-size: 1.12rem; color: var(--muted); max-width: 62ch; }
+  .chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.4rem; }
+  .chip { font-family: var(--font-mono); font-size: .74rem; padding: .3rem .65rem; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--muted); }
+
+  .diagram { background: var(--code-bg); color: var(--code-text); border: 1px solid var(--code-border); border-radius: var(--radius); padding: 1.25rem 1.4rem; overflow-x: auto; font-family: var(--font-mono); font-size: .8rem; line-height: 1.55; margin: 1.9rem 0 0; }
+  .diagram b { color: #6a9bff; font-weight: 600; }
+  .diagram i { color: #e0a44e; font-style: normal; }
+
+  /* Layout */
+  .layout { display: grid; grid-template-columns: 1fr; gap: 2.5rem; }
+  @media (min-width: 980px) { .layout { grid-template-columns: 210px minmax(0, 1fr); gap: 3.5rem; align-items: start; } }
+  .toc { position: static; }
+  @media (min-width: 980px) { .toc { position: sticky; top: 1.5rem; } }
+  .toc h4 { font-family: var(--font-mono); font-size: .7rem; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 .75rem; }
+  .toc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .1rem; }
+  .toc a { display: block; padding: .35rem .55rem; border-radius: 8px; color: var(--muted); font-size: .9rem; }
+  .toc a:hover { background: var(--surface-2); color: var(--text); text-decoration: none; }
+  .toc .num { font-family: var(--font-mono); font-size: .78rem; color: var(--accent); margin-right: .5rem; }
+
+  /* Sections */
+  .section { margin-bottom: 3.75rem; scroll-margin-top: 1.5rem; }
+  .section > .eyebrow { display: block; margin-bottom: .35rem; }
+  .section h2 { font-size: 1.7rem; letter-spacing: -.015em; margin: .1rem 0 1rem; font-weight: 750; }
+  .section h3 { font-size: 1.18rem; margin: 2.25rem 0 .6rem; letter-spacing: -.01em; }
+  .section p { max-width: 70ch; }
+  .section > p { color: var(--text); }
+
+  /* File cards */
+  .file { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin: 1.5rem 0; background: var(--surface); }
+  .file-head { display: flex; align-items: baseline; gap: .75rem; flex-wrap: wrap; padding: .7rem 1rem; background: var(--surface-2); border-bottom: 1px solid var(--border); }
+  .file-head .path { font-family: var(--font-mono); font-size: .82rem; font-weight: 600; color: var(--text); }
+  .file-head .role { font-size: .82rem; color: var(--muted); }
+  pre { margin: 0; }
+  pre.code { background: var(--code-bg); color: var(--code-text); padding: 1.1rem 1.15rem; overflow-x: auto; font-family: var(--font-mono); font-size: .82rem; line-height: 1.62; }
+  pre.code .c { color: var(--code-comment); }
+  .file-note { padding: 1rem 1.15rem 1.1rem; font-size: .96rem; }
+  .file-note p { margin: .45rem 0; max-width: none; }
+  .file-note p:first-child { margin-top: 0; }
+
+  /* Pipeline steps */
+  .steps { display: flex; flex-direction: column; counter-reset: step; margin-top: 1.5rem; }
+  .step { position: relative; padding-left: 2.85rem; padding-bottom: 1.9rem; border-left: 2px solid var(--border); margin-left: .9rem; }
+  .step:last-child { border-left-color: transparent; padding-bottom: 0; }
+  .step::before { counter-increment: step; content: counter(step); position: absolute; left: -.9rem; top: -.25rem; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--accent); color: #fff; font-family: var(--font-mono); font-size: .82rem; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+  .steps.ingest .step::before { background: var(--ingest); }
+  .step h4 { margin: .05rem 0 .1rem; font-size: 1.04rem; }
+  .step .fileref { font-family: var(--font-mono); font-size: .78rem; color: var(--accent); }
+  .steps.ingest .step .fileref { color: var(--ingest); }
+  .step p { max-width: 70ch; margin: .5rem 0; }
+
+  /* Callouts */
+  .note, .concept { border-radius: 10px; padding: .85rem 1rem; margin: 1.3rem 0; font-size: .95rem; }
+  .note { background: var(--accent-soft); border-left: 3px solid var(--accent); }
+  .concept { background: var(--ingest-soft); border-left: 3px solid var(--ingest); }
+  .note .label, .concept .label { font-family: var(--font-mono); font-size: .67rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; display: block; margin-bottom: .3rem; }
+  .note .label { color: var(--accent); }
+  .concept .label { color: var(--ingest); }
+  .note p, .concept p { margin: .2rem 0; max-width: none; }
+
+  .data { background: var(--surface-2); border: 1px dashed var(--border); border-radius: 8px; padding: .55rem .8rem; font-family: var(--font-mono); font-size: .79rem; color: var(--text); overflow-x: auto; margin: .8rem 0; line-height: 1.5; }
+  .data .k { color: var(--accent); }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; margin: 1.25rem 0; }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+  th, td { text-align: left; padding: .5rem .7rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-family: var(--font-mono); font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+
+  .tree { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.1rem 1.25rem; font-family: var(--font-mono); font-size: .82rem; line-height: 1.55; overflow-x: auto; color: var(--text); }
+  .tree .d { color: var(--accent); }
+  .tree .c { color: var(--muted); }
+
+  footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--border); color: var(--muted); font-size: .85rem; }
+</style>
+
+<div class="page">
+  <header class="hero">
+    <span class="eyebrow">Code Walkthrough</span>
+    <h1>DocuChat, from scratch</h1>
+    <p class="lead">A “chat with your folder” app: point it at a directory, it reads every file into a searchable database of vectors, and then answers your questions using only what those files actually say. This is every file, in the order data flows through them.</p>
+    <div class="chips">
+      <span class="chip">React + Vite</span>
+      <span class="chip">Node · Express</span>
+      <span class="chip">Postgres + pgvector</span>
+      <span class="chip">Google Gemini</span>
+      <span class="chip">plain JS · no framework</span>
+    </div>
+    <div class="diagram">
+<b>INDEXING (write path)</b>  — runs once, when you point it at a folder
+  Browser &rarr; POST /api/index &rarr; walk folder &rarr; extract text &rarr; chunk
+          &rarr; <i>embed</i> (text &rarr; vector) &rarr; store vectors in Postgres
+
+<b>ASKING (read path)</b>  — runs every question
+  Browser &rarr; POST /api/chat &rarr; <i>embed</i> the question &rarr; find nearest chunks
+          &rarr; build a prompt &rarr; stream the LLM answer back, token by token
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="toc" aria-label="Contents">
+      <h4>On this page</h4>
+      <ol>
+        <li><a href="#map"><span class="num">01</span>The map</a></li>
+        <li><a href="#foundations"><span class="num">02</span>Foundations</a></li>
+        <li><a href="#index-pipeline"><span class="num">03</span>Indexing pipeline</a></li>
+        <li><a href="#query-pipeline"><span class="num">04</span>Query pipeline</a></li>
+        <li><a href="#frontend"><span class="num">05</span>The frontend</a></li>
+        <li><a href="#concepts"><span class="num">06</span>Concepts glossary</a></li>
+        <li><a href="#run"><span class="num">07</span>Running it</a></li>
+      </ol>
+    </nav>
+
+    <main>
+      <!-- 01 -->
+      <section class="section" id="map">
+        <span class="eyebrow">01 · The map</span>
+        <h2>Two jobs, one shared brain</h2>
+        <p>The whole app does exactly two things, and every file belongs to one of them (or to the plumbing both share):</p>
+        <ul>
+          <li><strong>Indexing</strong> turns your files into <em>vectors</em> — lists of numbers that capture meaning — and stores them.</li>
+          <li><strong>Asking</strong> turns your question into a vector, finds the file-chunks whose vectors are closest, and asks the language model to answer using only those chunks.</li>
+        </ul>
+        <p>That pattern — retrieve relevant text, then generate an answer grounded in it — is called <strong>RAG</strong> (Retrieval-Augmented Generation). It’s what stops the model from making things up: it can only answer from what we retrieved.</p>
+
+        <h3>The file tree</h3>
+        <div class="tree">
+doc-assistant/
+├── <span class="d">server/</span>                     <span class="c"># Node + Express backend (plain JS, ESM)</span>
+│   └── <span class="d">src/</span>
+│       ├── index.js             <span class="c"># wires up Express + mounts routes</span>
+│       ├── config.js            <span class="c"># env vars &rarr; one config object</span>
+│       ├── <span class="d">db/</span>
+│       │   ├── pool.js          <span class="c"># Postgres connection + toSqlVector()</span>
+│       │   ├── schema.sql       <span class="c"># the two tables</span>
+│       │   └── migrate.js       <span class="c"># runs schema.sql</span>
+│       ├── <span class="d">loaders/</span>
+│       │   ├── loadDir.js       <span class="c"># walk folder, read bytes, hash</span>
+│       │   └── extract.js       <span class="c"># bytes &rarr; text (txt/md/pdf/docx)</span>
+│       ├── <span class="d">services/</span>
+│       │   ├── ingest.js        <span class="c"># orchestrates load&rarr;chunk&rarr;embed&rarr;store</span>
+│       │   ├── chunk.js         <span class="c"># split text into overlapping pieces</span>
+│       │   ├── embeddings.js    <span class="c"># text &rarr; vectors (Gemini)</span>
+│       │   ├── geminiClient.js  <span class="c"># lazy Gemini client</span>
+│       │   ├── retrieve.js      <span class="c"># question &rarr; nearest chunks</span>
+│       │   ├── chat.js          <span class="c"># RAG glue: retrieve&rarr;prompt&rarr;stream</span>
+│       │   ├── llm.js           <span class="c"># chat completions (streaming)</span>
+│       │   └── jobs.js          <span class="c"># in-memory indexing progress</span>
+│       ├── <span class="d">routes/</span>
+│       │   ├── index.routes.js  <span class="c"># /api/index  (start/track/clear)</span>
+│       │   ├── chat.routes.js   <span class="c"># /api/chat   (SSE streaming)</span>
+│       │   └── documents.routes.js
+│       └── <span class="d">util/</span>
+│           └── errorMessage.js  <span class="c"># tidy up provider errors</span>
+├── <span class="d">web/</span>                        <span class="c"># React + Vite frontend</span>
+│   ├── vite.config.js           <span class="c"># dev server + /api proxy</span>
+│   └── src/{ App.jsx, api.js, styles.css, main.jsx }
+└── docker-compose.yml           <span class="c"># Postgres + pgvector</span>
+        </div>
+      </section>
+
+      <!-- 02 -->
+      <section class="section" id="foundations">
+        <span class="eyebrow">02 · Foundations</span>
+        <h2>The plumbing every request uses</h2>
+        <p>Before either pipeline runs, four things exist: a database, a schema, a config object, and a running server. Let’s build them.</p>
+
+        <div class="file">
+          <div class="file-head"><span class="path">docker-compose.yml</span><span class="role">the database</span></div>
+          <pre class="code">services:
+  db:
+    image: pgvector/pgvector:pg16   <span class="c"># Postgres 16 WITH the vector extension baked in</span>
+    environment:
+      POSTGRES_USER: docuser
+      POSTGRES_PASSWORD: docpass
+      POSTGRES_DB: docuchat
+    ports: ["5432:5432"]
+    volumes: [docuchat_pgdata:/var/lib/postgresql/data]  <span class="c"># data survives restarts</span></pre>
+          <div class="file-note"><p>Ordinary Postgres, but the image ships the <code>pgvector</code> extension — that’s what lets a table column hold a vector and lets us ask “which rows are nearest to this vector?” in plain SQL.</p></div>
+        </div>
+
+        <div class="file">
+          <div class="file-head"><span class="path">server/src/db/schema.sql</span><span class="role">the data model</span></div>
+          <pre class="code">CREATE EXTENSION IF NOT EXISTS vector;
+
+CREATE TABLE documents (          <span class="c"># one row per file</span>
+  id BIGSERIAL PRIMARY KEY,
+  path TEXT UNIQUE, filename TEXT, filetype TEXT, size_bytes BIGINT,
+  content_hash TEXT,              <span class="c"># sha256 of the bytes -&gt; skip re-indexing if unchanged</span>
+  indexed_at TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE chunks (             <span class="c"># many rows per document</span>
+  id BIGSERIAL PRIMARY KEY,
+  document_id BIGINT REFERENCES documents(id) ON DELETE CASCADE,
+  chunk_index INT, content TEXT,
+  embedding vector(768),          <span class="c"># the searchable vector (Gemini = 768 numbers)</span>
+  metadata JSONB                  <span class="c"># { filename, page }  -&gt; used for citations</span>
+);
+
+CREATE INDEX chunks_embedding_idx
+  ON chunks USING hnsw (embedding vector_cosine_ops);   <span class="c"># fast nearest-neighbour search</span></pre>
+          <div class="file-note">
+            <p>Two tables: a <code>documents</code> row per file, and many <code>chunks</code> rows per document. Each chunk stores its text <em>and</em> its <code>embedding</code> — a 768-number vector.</p>
+            <p>The <code>hnsw</code> index is the magic: it makes “find the nearest vectors” fast instead of scanning every row. <code>ON DELETE CASCADE</code> means deleting a document auto-deletes its chunks.</p>
+          </div>
+        </div>
+
+        <div class="file">
+          <div class="file-head"><span class="path">server/src/config.js</span><span class="role">one config object</span></div>
+          <pre class="code">import 'dotenv/config'   <span class="c"># loads server/.env into process.env</span>
+
+export const config = {
+  port: Number(process.env.PORT ?? 3001),
+  databaseUrl: process.env.DATABASE_URL ?? 'postgres://docuser:docpass@localhost:5432/docuchat',
+  geminiApiKey: process.env.GEMINI_API_KEY,
+  embeddingModel: process.env.EMBEDDING_MODEL ?? 'text-embedding-004',
+  chatModel: process.env.CHAT_MODEL ?? 'gemini-2.5-flash',
+  embeddingDimension: 768,   <span class="c"># must match vector(768) in schema.sql</span>
+  topK: Number(process.env.TOP_K ?? 5),   <span class="c"># how many chunks to retrieve per question</span>
+}</pre>
+          <div class="file-note"><p>Every tunable lives here, read once from the environment. The rest of the code imports <code>config</code> instead of touching <code>process.env</code>. Note <code>embeddingDimension</code> and the schema’s <code>vector(768)</code> must always agree.</p></div>
+        </div>
+
+        <div class="file">
+          <div class="file-head"><span class="path">server/src/db/pool.js</span><span class="role">talking to Postgres</span></div>
+          <pre class="code">import pg from 'pg'
+import { config } from '../config.js'
+
+export const pool = new pg.Pool({ connectionString: config.databaseUrl })
+
+<span class="c">// Format a JS number array as pgvector's text form: [0.12,-0.04,...]</span>
+export function toSqlVector(arr) {
+  return `[${arr.join(',')}]`
+}</pre>
+          <div class="file-note"><p>A <em>connection pool</em> (reuses DB connections instead of opening one per query). <code>toSqlVector</code> is the little bridge between a JavaScript array and the text format pgvector expects.</p></div>
+        </div>
+
+        <div class="file">
+          <div class="file-head"><span class="path">server/src/index.js</span><span class="role">the server itself</span></div>
+          <pre class="code">import express from 'express'
+import cors from 'cors'
+import { config } from './config.js'
+import { indexRouter } from './routes/index.routes.js'
+import { chatRouter } from './routes/chat.routes.js'
+import { documentsRouter } from './routes/documents.routes.js'
+
+const app = express()
+app.use(cors())                         <span class="c"># allow the :5173 frontend to call :3001</span>
+app.use(express.json({ limit: '2mb' })) <span class="c"># parse JSON request bodies</span>
+
+app.get('/api/health', (_req, res) =&gt; res.json({ ok: true }))
+app.use('/api/index', indexRouter)
+app.use('/api/chat', chatRouter)
+app.use('/api/documents', documentsRouter)
+
+app.listen(config.port, () =&gt; {
+  console.log(`API on http://localhost:${config.port}`)
+  if (!config.geminiApiKey) console.warn('GEMINI_API_KEY is not set')
+})</pre>
+          <div class="file-note"><p>The entry point. It mounts three routers under <code>/api/*</code> and starts listening. Everything downstream hangs off these three routes.</p></div>
+        </div>
+
+        <div class="file">
+          <div class="file-head"><span class="path">server/src/db/migrate.js</span><span class="role">create the tables</span></div>
+          <pre class="code">import { readFile } from 'node:fs/promises'
+import { pool } from './pool.js'
+
+const sql = await readFile(new URL('./schema.sql', import.meta.url), 'utf8')
+await pool.query(sql)   <span class="c"># run the whole schema</span>
+console.log('Migration complete')</pre>
+          <div class="file-note"><p>Run once via <code>npm run migrate</code>. It just reads <code>schema.sql</code> and executes it. (No ORM — the schema is tiny and pgvector’s operators aren’t first-class in ORMs, so raw SQL keeps the important query fully visible.)</p></div>
+        </div>
+      </section>
+
+      <!-- 03 -->
+      <section class="section" id="index-pipeline">
+        <span class="eyebrow" style="color:var(--ingest)">03 · Write path</span>
+        <h2>The indexing pipeline</h2>
+        <p>You paste a folder path and click <strong>Index</strong>. Follow the data — I’ll carry one example file through every step:</p>
+        <div class="data"><span class="k">biology.txt</span> → "The mitochondria is the powerhouse of the cell. It generates ATP.\n\nPhotosynthesis happens in the chloroplast."</div>
+
+        <div class="steps ingest">
+          <div class="step">
+            <h4>The click</h4>
+            <div class="fileref">web/src/App.jsx</div>
+            <pre class="code" style="margin-top:.6rem">async function handleIndex(e) {
+  e.preventDefault()
+  const { jobId } = await startIndexing(dir.trim())  <span class="c">// dir = "/home/me/notes"</span>
+  pollJob(jobId)   <span class="c">// start polling for progress</span>
+}</pre>
+            <p>The React form hands the folder path to the API helper and gets back a <strong>job id</strong> — because indexing is slow, the browser won’t wait for it; it polls.</p>
+          </div>
+
+          <div class="step">
+            <h4>The HTTP call</h4>
+            <div class="fileref">web/src/api.js</div>
+            <pre class="code" style="margin-top:.6rem">export function startIndexing(directoryPath) {
+  return fetch('/api/index', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ directoryPath }),
+  }).then(json)
+}</pre>
+            <p>A thin <code>fetch</code> wrapper. The <code>/api</code> prefix is proxied to <code>localhost:3001</code> by Vite (we’ll see that config later).</p>
+          </div>
+
+          <div class="step">
+            <h4>The request lands — and returns immediately</h4>
+            <div class="fileref">server/src/routes/index.routes.js</div>
+            <pre class="code" style="margin-top:.6rem">indexRouter.post('/', async (req, res) =&gt; {
+  const { directoryPath } = req.body
+  await access(directoryPath)              <span class="c">// 400 if the folder doesn't exist</span>
+
+  const jobId = createJob()                <span class="c">// register a progress tracker</span>
+  updateJob(jobId, { status: 'running' })
+
+  <span class="c">// Fire-and-forget: this runs AFTER we respond. Browser polls for progress.</span>
+  ingestDirectory(directoryPath, ({ processed, total }) =&gt; {
+    updateJob(jobId, { processed, total })
+  })
+    .then((result) =&gt; updateJob(jobId, { status: 'done', result }))
+    .catch((err) =&gt; updateJob(jobId, { status: 'error', error: err.message }))
+
+  res.status(202).json({ jobId })          <span class="c">// 202 = "Accepted, still working"</span>
+})</pre>
+            <p>The key trick: <code>ingestDirectory(...)</code> is started but <em>not awaited</em>. We respond <code>202</code> with a job id right away; the heavy work continues in the background and reports progress into the job.</p>
+          </div>
+
+          <div class="step">
+            <h4>Tracking progress</h4>
+            <div class="fileref">server/src/services/jobs.js</div>
+            <pre class="code" style="margin-top:.6rem">const jobs = new Map()   <span class="c">// id -&gt; { status, processed, total, result }</span>
+
+export function createJob() { <span class="c">/* uuid, stores {status:'pending', processed:0} */</span> }
+export function getJob(id)   { return jobs.get(id) }
+export function updateJob(id, patch) { Object.assign(jobs.get(id), patch) }</pre>
+            <p>The entire “progress bar” is a <code>Map</code> in memory. The route writes to it; the browser reads it via <code>GET /api/index/:jobId</code>. Simple and perfect for a single-process dev app.</p>
+          </div>
+
+          <div class="step">
+            <h4>Orchestrating the work</h4>
+            <div class="fileref">server/src/services/ingest.js → ingestDirectory()</div>
+            <pre class="code" style="margin-top:.6rem">export async function ingestDirectory(dirPath, onProgress) {
+  const files = await loadDirectory(dirPath)   <span class="c">// step 6</span>
+  let processed = 0, chunks = 0
+  for (const file of files) {
+    chunks += await ingestFile(file)           <span class="c">// steps 7–11</span>
+    onProgress({ processed: ++processed, total: files.length })
+  }
+  return { files: files.length, chunks }
+}</pre>
+            <p>The conductor: get the list of files, process each, report progress after each. All the interesting work is in <code>ingestFile</code> (step 7+).</p>
+          </div>
+
+          <div class="step">
+            <h4>Finding &amp; reading files</h4>
+            <div class="fileref">server/src/loaders/loadDir.js</div>
+            <pre class="code" style="margin-top:.6rem">export async function loadDirectory(dirPath) {
+  const results = []
+  await walk(dirPath, results)   <span class="c">// recurse, skipping node_modules/.git/hidden</span>
+  return results
+}
+<span class="c">// for each supported file:</span>
+const buffer = await readFile(full)                  <span class="c">// raw bytes</span>
+const segments = await extractSegments(ext, buffer)  <span class="c">// step 6b -&gt; [{ page, text }]</span>
+results.push({
+  path: full, filename: basename(full), filetype: ext.replace('.', ''),
+  size: buffer.length,
+  contentHash: createHash('sha256').update(buffer).digest('hex'),
+  segments,
+})</pre>
+            <p>Recursively walks the folder and, for each supported file, reads the bytes, hashes them (for the skip-if-unchanged check), and asks <code>extract.js</code> to turn them into text <em>segments</em>.</p>
+            <div class="data"><span class="k">→</span> { filename: "biology.txt", size: 98, contentHash: "e3b0…", segments: [ { page: null, text: "The mitochondria…" } ] }</div>
+          </div>
+
+          <div class="step">
+            <h4>Bytes → text (per file type)</h4>
+            <div class="fileref">server/src/loaders/extract.js</div>
+            <pre class="code" style="margin-top:.6rem">export async function extractSegments(ext, buffer) {
+  switch (ext) {
+    case '.txt': case '.md': case '.markdown':
+      return [{ page: null, text: buffer.toString('utf8') }]
+    case '.docx':
+      return [{ page: null, text: (await mammoth.extractRawText({ buffer })).value }]
+    case '.pdf':
+      return extractPdfPages(buffer)   <span class="c">// ONE segment PER PAGE</span>
+  }
+}</pre>
+            <p>The <em>only</em> file in the codebase that knows about file formats. Everything downstream just sees <code>{ page, text }</code>. For a PDF, <code>extractPdfPages</code> returns one segment per page — that page number becomes the “p.3” in a citation.</p>
+            <div class="concept"><span class="label">Why segments</span><p>Keeping a page number with each block of text is the whole reason PDF citations can say which page an answer came from.</p></div>
+          </div>
+
+          <div class="step">
+            <h4>Splitting into chunks</h4>
+            <div class="fileref">server/src/services/chunk.js → splitText()</div>
+            <pre class="code" style="margin-top:.6rem"><span class="c">// 1. split on blank lines (paragraphs)</span>
+<span class="c">// 2. break any oversized paragraph on sentence boundaries</span>
+<span class="c">// 3. greedily merge pieces up to ~1000 chars</span>
+<span class="c">// 4. prepend a slice of the previous chunk as OVERLAP</span>
+return merged.map((chunk, i) =&gt; {
+  if (i === 0) return chunk
+  const tail = merged[i - 1].slice(-overlap)   <span class="c">// last ~150 chars of previous chunk</span>
+  return `${tail}\n\n${chunk}`
+})</pre>
+            <p>Why chunk at all? Because you can’t embed a whole book as one vector and expect precise retrieval. We split into ~1000-character pieces, and each chunk carries a little <strong>overlap</strong> from the previous one so a sentence split across the boundary isn’t lost.</p>
+            <div class="data"><span class="k">→</span> our short file fits in <strong>one</strong> chunk: [ { content: "The mitochondria… chloroplast.", page: null } ]</div>
+          </div>
+
+          <div class="step">
+            <h4>Text → vectors</h4>
+            <div class="fileref">server/src/services/embeddings.js</div>
+            <pre class="code" style="margin-top:.6rem">export async function embed(texts) {
+  const ai = getGemini()
+  <span class="c">// batched: up to 100 texts per API call</span>
+  const res = await ai.models.embedContent({
+    model: config.embeddingModel,   <span class="c">// 'text-embedding-004'</span>
+    contents: batch,
+  })
+  return res.embeddings.map((e) =&gt; e.values)   <span class="c">// number[][]</span>
+}</pre>
+            <p>Sends the chunk text to Gemini and gets back a vector per chunk. This is the step that “understands meaning”: similar text → similar vectors.</p>
+            <div class="data"><span class="k">→</span> "The mitochondria…" becomes [0.021, -0.045, 0.008, … <em>768 numbers</em> …]</div>
+          </div>
+
+          <div class="step">
+            <h4>The client that talks to Gemini</h4>
+            <div class="fileref">server/src/services/geminiClient.js</div>
+            <pre class="code" style="margin-top:.6rem">let client = null
+export function getGemini() {
+  if (!config.geminiApiKey) throw new Error('GEMINI_API_KEY is not set — add it to server/.env')
+  if (!client) client = new GoogleGenAI({ apiKey: config.geminiApiKey })
+  return client   <span class="c">// created once, on first use</span>
+}</pre>
+            <p><em>Lazy</em> initialization: the client is built on first use, not at startup. That’s why the server can boot without a key and only errors — clearly — when you actually try to embed or chat.</p>
+          </div>
+
+          <div class="step">
+            <h4>Storing it</h4>
+            <div class="fileref">server/src/services/ingest.js → ingestFile()</div>
+            <pre class="code" style="margin-top:.6rem"><span class="c">// skip work if the file hasn't changed</span>
+if (existing?.content_hash === file.contentHash) return 0
+
+<span class="c">// inside a transaction: upsert the document, replace its chunks</span>
+await client.query('BEGIN')
+const documentId = <span class="c">/* INSERT INTO documents ... RETURNING id */</span>
+await client.query('DELETE FROM chunks WHERE document_id = $1', [documentId])
+for (let i = 0; i &lt; chunkRows.length; i++) {
+  await client.query(
+    `INSERT INTO chunks (document_id, chunk_index, content, embedding, metadata)
+     VALUES ($1, $2, $3, $4::vector, $5)`,
+    [documentId, i, chunkRows[i].content, toSqlVector(vectors[i]),
+     JSON.stringify({ filename: file.filename, page: chunkRows[i].page })])
+}
+await client.query('COMMIT')</pre>
+            <p>Everything comes together in one transaction: the document row, then every chunk with its vector and <code>{ filename, page }</code> metadata. The hash check at the top means re-indexing an unchanged folder does almost nothing.</p>
+          </div>
+
+          <div class="step">
+            <h4>Back to the browser</h4>
+            <div class="fileref">web/src/App.jsx → pollJob()</div>
+            <p>Every 500&nbsp;ms the frontend calls <code>GET /api/index/:jobId</code>, reads <code>{ processed, total, status }</code>, and animates the progress bar. When <code>status</code> is <code>done</code>, it refreshes the file list. <strong>Indexing complete.</strong></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 04 -->
+      <section class="section" id="query-pipeline">
+        <span class="eyebrow">04 · Read path</span>
+        <h2>The query pipeline</h2>
+        <p>Now you type a question. This path is a live stream — the answer types itself out.</p>
+        <div class="data"><span class="k">question</span> → "What makes ATP?"</div>
+
+        <div class="steps">
+          <div class="step">
+            <h4>Ask — and prepare to stream</h4>
+            <div class="fileref">web/src/App.jsx → handleAsk()</div>
+            <pre class="code" style="margin-top:.6rem">setAnswer({ answer: '', sources: [] })         <span class="c">// start empty</span>
+await askStream(question.trim(), {
+  onSources: (sources) =&gt; setAnswer((a) =&gt; ({ ...a, sources })),         <span class="c">// citations first</span>
+  onToken:   (text)    =&gt; setAnswer((a) =&gt; ({ ...a, answer: a.answer + text })), <span class="c">// then each token</span>
+})</pre>
+            <p>Instead of awaiting one big response, it registers callbacks: sources arrive first, then tokens append to the answer one by one — that’s the “typing” effect.</p>
+          </div>
+
+          <div class="step">
+            <h4>Reading the stream</h4>
+            <div class="fileref">web/src/api.js → askStream()</div>
+            <pre class="code" style="margin-top:.6rem">const reader = res.body.getReader()
+const decoder = new TextDecoder()
+let buffer = ''
+while (true) {
+  const { done, value } = await reader.read()
+  if (done) break
+  buffer += decoder.decode(value, { stream: true })
+  let sep                                   <span class="c">// SSE frames are separated by a blank line</span>
+  while ((sep = buffer.indexOf('\n\n')) !== -1) {
+    const frame = buffer.slice(0, sep)
+    buffer = buffer.slice(sep + 2)
+    dispatch(parseFrame(frame), handlers)   <span class="c">// -&gt; onSources / onToken / onError</span>
+  }
+}</pre>
+            <p>The response body is read <em>as it arrives</em>. Each complete <strong>SSE</strong> frame (<code>event: … / data: …</code>) is parsed and routed to the right callback. This is how streaming reaches React.</p>
+          </div>
+
+          <div class="step">
+            <h4>The streaming endpoint</h4>
+            <div class="fileref">server/src/routes/chat.routes.js</div>
+            <pre class="code" style="margin-top:.6rem">res.setHeader('Content-Type', 'text/event-stream')   <span class="c">// this response is a stream</span>
+
+const emit = (event, data) =&gt; {
+  res.write(`event: ${event}\n`)
+  res.write(`data: ${JSON.stringify(data)}\n\n`)      <span class="c">// one SSE frame</span>
+}
+
+try {
+  await answerQuestionStream(question.trim(), emit)   <span class="c">// step 4</span>
+} catch (err) {
+  emit('error', { error: cleanErrorMessage(err) })
+} finally {
+  res.end()
+}</pre>
+            <p>Sets the streaming header and defines <code>emit</code>, which writes one SSE frame per call. It hands <code>emit</code> down into the RAG logic so that layer can push events out as they happen.</p>
+          </div>
+
+          <div class="step">
+            <h4>The RAG glue</h4>
+            <div class="fileref">server/src/services/chat.js → answerQuestionStream()</div>
+            <pre class="code" style="margin-top:.6rem">const chunks = await retrieve(question)          <span class="c">// R — step 5</span>
+emit('sources', { sources: toSources(chunks) })  <span class="c">// send citations immediately</span>
+
+for await (const token of chatStream(buildMessages(question, chunks))) {  <span class="c">// A + G</span>
+  emit('token', { text: token })                 <span class="c">// stream each token out</span>
+}
+emit('done', {})</pre>
+            <p>The heart of RAG in five lines: <strong>R</strong>etrieve the relevant chunks, send them as citations, <strong>A</strong>ugment a prompt with them, and stream the <strong>G</strong>enerated answer.</p>
+          </div>
+
+          <div class="step">
+            <h4>Finding the nearest chunks</h4>
+            <div class="fileref">server/src/services/retrieve.js</div>
+            <pre class="code" style="margin-top:.6rem">const queryVector = await embedOne(question)   <span class="c">// same embedding model as indexing</span>
+const { rows } = await pool.query(
+  `SELECT c.content, c.metadata, d.filename, d.path,
+          1 - (c.embedding &lt;=&gt; $1::vector) AS score   <span class="c">-- cosine similarity</span>
+     FROM chunks c JOIN documents d ON d.id = c.document_id
+    ORDER BY c.embedding &lt;=&gt; $1::vector                <span class="c">-- &lt;=&gt; = cosine DISTANCE</span>
+    LIMIT $2`,                                         <span class="c">-- top-K (default 5)</span>
+  [toSqlVector(queryVector), config.topK])</pre>
+            <p>Embed the <em>question</em> with the same model, then let Postgres do the maths. The <code>&lt;=&gt;</code> operator is cosine distance; ordering by it returns the chunks pointing in the most similar direction. Our mitochondria chunk mentions ATP → it ranks first.</p>
+            <div class="note"><span class="label">This is the crown jewel</span><p>“Semantic search” is literally this one SQL query. Being able to explain <code>&lt;=&gt;</code> and why we order by distance is exactly the kind of thing an interviewer probes.</p></div>
+          </div>
+
+          <div class="step">
+            <h4>Building the grounded prompt</h4>
+            <div class="fileref">server/src/services/chat.js → buildMessages()</div>
+            <pre class="code" style="margin-top:.6rem">System: Answer using ONLY the provided context. Cite sources with [n].
+        Say you don't know if it isn't there.
+User:   Context:
+        [1] (biology.txt)
+        The mitochondria is the powerhouse of the cell. It generates ATP.
+
+        Question: What makes ATP?</pre>
+            <p>The retrieved chunks become labelled context (<code>[1]</code>, <code>[2]</code>…). This “grounding” is what keeps the model honest — it answers from your file, not its training data, and can cite by number.</p>
+          </div>
+
+          <div class="step">
+            <h4>Generating — as a stream</h4>
+            <div class="fileref">server/src/services/llm.js</div>
+            <pre class="code" style="margin-top:.6rem"><span class="c">// convert OpenAI-style messages -&gt; Gemini's { systemInstruction, contents }</span>
+export async function* chatStream(messages) {
+  const ai = getGemini()
+  const { system, contents } = toGemini(messages)
+  const stream = await ai.models.generateContentStream({
+    model: config.chatModel, contents,
+    config: { systemInstruction: system, temperature: 0.2 },
+  })
+  for await (const chunk of stream) {
+    if (chunk.text) yield chunk.text   <span class="c">// "The" … " mitochondria" … " generates" …</span>
+  }
+}</pre>
+            <p>An async generator that <code>yield</code>s Gemini’s output as it’s produced. <code>toGemini</code> adapts our neutral message format to Gemini’s shape (the system message becomes <code>systemInstruction</code>).</p>
+          </div>
+
+          <div class="step">
+            <h4>Tidy errors</h4>
+            <div class="fileref">server/src/util/errorMessage.js</div>
+            <pre class="code" style="margin-top:.6rem">export function cleanErrorMessage(err) {
+  const raw = err?.message ?? String(err)
+  try {
+    const parsed = JSON.parse(raw)
+    if (parsed?.error?.message) return parsed.error.message  <span class="c">// unwrap Gemini's JSON blob</span>
+  } catch { /* not JSON */ }
+  return raw
+}</pre>
+            <p>Gemini throws errors whose message is a big JSON blob. This unwraps it so a wrong key shows a clean “API key not valid” instead of a wall of JSON.</p>
+          </div>
+
+          <div class="step">
+            <h4>The answer types itself out</h4>
+            <div class="fileref">back through SSE → App.jsx</div>
+            <p>Each yielded token → <code>emit('token')</code> → SSE frame → <code>api.js</code> parses it → <code>onToken</code> → React appends it. You watch the answer stream in, with a blinking caret, followed by the source cards:</p>
+            <div class="data">The mitochondria generates ATP. [1]<br><span class="k">[1]</span> biology.txt · score 0.890</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 05 -->
+      <section class="section" id="frontend">
+        <span class="eyebrow">05 · The frontend</span>
+        <h2>How React ties it together</h2>
+
+        <div class="file">
+          <div class="file-head"><span class="path">web/vite.config.js</span><span class="role">dev server + proxy</span></div>
+          <pre class="code">export default defineConfig({
+  plugins: [react()],
+  server: {
+    port: 5173,
+    proxy: { '/api': 'http://localhost:3001' },   <span class="c">// so the browser can call the backend</span>
+  },
+})</pre>
+          <div class="file-note"><p>During development the UI runs on <code>:5173</code> and the API on <code>:3001</code>. This proxy makes <code>/api/*</code> calls from the browser transparently hit the backend — no CORS pain, no hardcoded URLs.</p></div>
+        </div>
+
+        <div class="file">
+          <div class="file-head"><span class="path">web/src/App.jsx</span><span class="role">the whole UI, one component</span></div>
+          <pre class="code">const [dir, setDir]           = useState('')      <span class="c">// folder path input</span>
+const [job, setJob]           = useState(null)    <span class="c">// indexing progress</span>
+const [docs, setDocs]         = useState([])      <span class="c">// indexed files list</span>
+const [question, setQuestion] = useState('')
+const [answer, setAnswer]     = useState(null)    <span class="c">// { answer, sources } — grows as tokens arrive</span>
+const [asking, setAsking]     = useState(false)
+const pollRef = useRef(null)                       <span class="c">// setInterval handle for polling</span></pre>
+          <div class="file-note">
+            <p>One component holds the entire app state with <code>useState</code> hooks. The two flows we traced are just two handlers — <code>handleIndex</code> and <code>handleAsk</code> — mutating this state.</p>
+            <p>The clever bit is streaming: because <code>answer</code> is state and <code>onToken</code> appends to it, every token triggers a re-render, so the text appears to type itself. The JSX shows a blinking caret while <code>asking</code> is true and renders the <code>sources</code> array as citation cards.</p>
+          </div>
+        </div>
+        <p><code>main.jsx</code> mounts the component; <code>styles.css</code> is the dark theme you see. Neither holds logic — they’re the frame around <code>App.jsx</code>.</p>
+      </section>
+
+      <!-- 06 -->
+      <section class="section" id="concepts">
+        <span class="eyebrow">06 · Glossary</span>
+        <h2>The concepts, in plain words</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Term</th><th>What it means here</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Embedding</strong></td><td>Turning text into a list of numbers (a <em>vector</em>) that captures its meaning. Similar meaning → similar numbers.</td></tr>
+              <tr><td><strong>Vector (768-d)</strong></td><td>The 768 numbers Gemini produces per piece of text. Stored in the <code>embedding vector(768)</code> column.</td></tr>
+              <tr><td><strong>Cosine distance <code>&lt;=&gt;</code></strong></td><td>How “far apart” two vectors point. Small distance = similar meaning. We order search results by it.</td></tr>
+              <tr><td><strong>Chunking</strong></td><td>Splitting a file into ~1000-char pieces so retrieval is precise. <strong>Overlap</strong> preserves context across the cut.</td></tr>
+              <tr><td><strong>RAG</strong></td><td>Retrieval-Augmented Generation: retrieve relevant chunks, then have the LLM answer using only them. Stops hallucination.</td></tr>
+              <tr><td><strong>Top-K</strong></td><td>How many nearest chunks we feed the model (default 5).</td></tr>
+              <tr><td><strong>SSE</strong></td><td>Server-Sent Events: a one-way stream of <code>event:/data:</code> frames — how tokens flow to the browser live.</td></tr>
+              <tr><td><strong>pgvector / HNSW</strong></td><td>The Postgres extension that stores vectors + the index that makes nearest-neighbour search fast.</td></tr>
+              <tr><td><strong>Lazy client</strong></td><td>Creating the Gemini client on first use so the server can boot without a key.</td></tr>
+              <tr><td><strong>Fire-and-forget</strong></td><td>Starting indexing without awaiting it, so the HTTP request returns instantly and the browser polls for progress.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 07 -->
+      <section class="section" id="run">
+        <span class="eyebrow">07 · Running it</span>
+        <h2>From zero to asking questions</h2>
+        <pre class="code">docker compose up -d db          <span class="c"># 1. Postgres + pgvector</span>
+cd server &amp;&amp; cp .env.example .env  <span class="c"># 2. add your GEMINI_API_KEY (free: aistudio.google.com/apikey)</span>
+npm install &amp;&amp; npm run migrate     <span class="c"># 3. deps + create the tables</span>
+npm run dev                       <span class="c"># 4. API on :3001</span>
+cd ../web &amp;&amp; npm install &amp;&amp; npm run dev   <span class="c"># 5. UI on :5173</span></pre>
+        <p>Then open <code>http://localhost:5173</code>, paste an absolute path to a folder of <code>.txt / .md / .pdf / .docx</code> files, index it, and ask.</p>
+        <div class="note"><span class="label">The one sentence to remember</span><p>Indexing turns your files into vectors in a database; asking turns your question into a vector, finds the closest file-chunks, and asks the LLM to answer using only those.</p></div>
+      </section>
+
+      <footer>DocuChat — a from-scratch local RAG app · React · Node/Express · Postgres + pgvector · Google Gemini</footer>
+    </main>
+  </div>
+</div>

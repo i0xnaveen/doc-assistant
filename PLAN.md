@@ -44,8 +44,8 @@ Generation) "chat with your documents" app.
 | Backend            | Node.js 20+ / **JavaScript (ESM)** / **Express** | same                     |
 | RAG pipeline       | **From scratch** — your own loaders, chunker, retriever (no framework) | same |
 | Vector DB          | **pgvector** (Postgres via Docker)      | same (or LanceDB embedded)        |
-| Embeddings         | Gemini `text-embedding-004` (768-dim)   | `@xenova/transformers` MiniLM (local) |
-| LLM                | Gemini `gemini-2.5-flash`               | **Ollama** (e.g. `llama3.1`)      |
+| Embeddings         | Gemini `gemini-embedding-001` @ 768-dim  | `@xenova/transformers` MiniLM (local) |
+| LLM                | Gemini `gemini-flash-latest`            | **Ollama** (e.g. `llama3.1`)      |
 | File parsing       | `pdf-parse` (pdf), `mammoth` (docx), `fs` (txt/md/code), `csv-parse` | same |
 | Chunking           | Custom `splitText()` — split on paragraphs/sentences, ~1000 chars + overlap | same |
 | Streaming          | Server-Sent Events (SSE)                | same                              |

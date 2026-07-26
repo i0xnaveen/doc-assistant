@@ -5,9 +5,9 @@ export const config = {
   databaseUrl:
     process.env.DATABASE_URL ?? 'postgres://docuser:docpass@localhost:5432/docuchat',
   geminiApiKey: process.env.GEMINI_API_KEY,
-  embeddingModel: process.env.EMBEDDING_MODEL ?? 'text-embedding-004',
-  chatModel: process.env.CHAT_MODEL ?? 'gemini-2.5-flash',
-  // text-embedding-004 outputs 768-dim vectors. Keep in sync with schema.sql.
+  embeddingModel: process.env.EMBEDDING_MODEL ?? 'gemini-embedding-001',
+  chatModel: process.env.CHAT_MODEL ?? 'gemini-flash-latest',
+  // gemini-embedding-001 is requested at 768 dims (outputDimensionality). Keep in sync with schema.sql.
   embeddingDimension: 768,
   topK: Number(process.env.TOP_K ?? 5),
 }
