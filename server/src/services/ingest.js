@@ -7,6 +7,23 @@ import { embed } from './embeddings.js'
 // onProgress is called after each file with { processed, total, file }.
 export async function ingestDirectory(dirPath, onProgress = () => {}) {
   const files = await loadDirectory(dirPath)
+
+  // Empty folder, or a folder whose files are all unsupported types.
+  if (files.length === 0) {
+    throw new Error(
+      'No supported files found in this folder. Supported types: .txt, .md, .pdf, .docx',
+    )
+  }
+
+  // Supported files exist but none held any readable text (empty files,
+  // or e.g. scanned PDFs with no extractable text layer).
+  const hasText = files.some((file) => file.segments.some((s) => s.text.trim().length > 0))
+  if (!hasText) {
+    throw new Error(
+      `Found ${files.length} file(s), but none contain any readable text to index.`,
+    )
+  }
+
   const total = files.length
   let processed = 0
   let chunks = 0
