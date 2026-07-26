@@ -44,7 +44,7 @@ Generation) "chat with your documents" app.
 | Backend            | Node.js 20+ / **JavaScript (ESM)** / **Express** | same                     |
 | RAG pipeline       | **From scratch** — your own loaders, chunker, retriever (no framework) | same |
 | Vector DB          | **pgvector** (Postgres via Docker)      | same (or LanceDB embedded)        |
-| Embeddings         | Gemini `gemini-embedding-001` @ 768-dim  | `@xenova/transformers` MiniLM (local) |
+| Embeddings         | Gemini `gemini-embedding-001` @ 768-dim  | **Ollama** `nomic-embed-text` (768-d) |
 | LLM                | Gemini `gemini-flash-latest`            | **Ollama** (e.g. `llama3.1`)      |
 | File parsing       | `pdf-parse` (pdf), `mammoth` (docx), `fs` (txt/md/code), `csv-parse` | same |
 | Chunking           | Custom `splitText()` — split on paragraphs/sentences, ~1000 chars + overlap | same |
@@ -66,8 +66,8 @@ drudgery (file parsing), and write the rest.
 
 - `express` — HTTP server + SSE streaming
 - `pg` — Postgres client (+ the `pgvector` extension for the vector column)
-- `@google/genai` — Gemini embeddings + chat *(or the `ollama` client for local mode)*
-- `@xenova/transformers` — local embeddings (private mode)
+- `@google/genai` — Gemini embeddings + chat (the cloud provider)
+- *(the Ollama local provider needs **no** npm dependency — it's plain `fetch` to `localhost:11434`)*
 - `pdf-parse` — PDF text extraction
 - `mammoth` — DOCX text extraction
 - built-in `fs` / `readdir` — txt / md / code files
@@ -87,7 +87,7 @@ documents (
 
 chunks (
   id, document_id, chunk_index, content,
-  embedding vector(1536), metadata jsonb   -- page/line/etc.
+  embedding vector(768), metadata jsonb    -- { filename, page }
 )
 
 messages (                                 -- optional: chat history
@@ -137,17 +137,11 @@ doc-assistant/
 
 ## 6. Phased roadmap
 
-- **Phase 0 — Setup:** repo, Docker (Postgres+pgvector), Express (plain JS, ESM) scaffold, React (Vite) scaffold, `.env`.
-- **Phase 1 — MVP (prove the loop):** index `.txt`/`.md` only → chunk → embed → store;
-  ask a question → retrieve top-k → LLM answer. No streaming/citations yet. *This is the
-  fastest thing to demo — get it working end-to-end first.*
-- **Phase 2 — Real documents:** add PDF (`pdf-parse`) + DOCX (`mammoth`); add **citations**
-  (return source file/page); add **streaming** answers (SSE).
-- **Phase 3 — Robustness:** incremental re-indexing via content hash; indexing **progress
-  bar**; conversation history.
-- **Phase 4 — Polish & differentiate:** fully-local **Ollama + local embeddings** mode;
-  file-watcher auto-reindex; "show sources" UI; deploy + a seeded demo folder; README with
-  architecture diagram.
+- ✅ **Phase 0 — Setup:** repo, Docker (Postgres+pgvector), Express (plain JS, ESM), React (Vite), `.env`.
+- ✅ **Phase 1 — MVP (the loop):** index files → chunk → embed → store; ask → retrieve top-k → LLM answer.
+- ✅ **Phase 2 — Real documents:** PDF (`pdf-parse`) + DOCX (`mammoth`); **citations** (source file/page); **streaming** answers (SSE).
+- **Phase 3 — Robustness:** ✅ incremental re-indexing via content hash; ✅ indexing **progress bar**; ✅ empty/unsupported-folder errors surfaced to the UI; ⬜ conversation history; ⬜ prune deleted/renamed files.
+- **Phase 4 — Polish & differentiate:** ✅ fully-local **Ollama** mode (`PROVIDER=ollama`); ✅ "show sources" UI; ⬜ file-watcher auto-reindex; ⬜ deploy + a seeded demo folder.
 
 ---
 

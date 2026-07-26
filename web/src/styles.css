@@ -207,3 +207,40 @@ button:disabled {
     opacity: 0;
   }
 }
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.provider {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text);
+  background: var(--card);
+  white-space: nowrap;
+  margin-top: 0.3rem;
+}
+
+.provider .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.provider.ollama .dot {
+  background: var(--ok);
+}
+
+.provider .muted {
+  color: var(--muted);
+}

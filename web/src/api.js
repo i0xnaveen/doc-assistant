@@ -20,6 +20,10 @@ export function listDocuments() {
   return fetch('/api/documents').then(json)
 }
 
+export function getProviderInfo() {
+  return fetch('/api/provider').then(json)
+}
+
 // Stream an answer over Server-Sent Events consumed from a POST response.
 // handlers: { onSources(sources), onToken(text), onError(message) }
 export async function askStream(question, handlers = {}) {

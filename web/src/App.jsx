@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { startIndexing, getJob, askStream, listDocuments } from './api.js'
+import { startIndexing, getJob, askStream, listDocuments, getProviderInfo } from './api.js'
 
 export default function App() {
   const [dir, setDir] = useState('')
   const [job, setJob] = useState(null)
   const [docs, setDocs] = useState([])
+  const [provider, setProvider] = useState(null)
   const [question, setQuestion] = useState('')
   const [answer, setAnswer] = useState(null)
   const [asking, setAsking] = useState(false)
@@ -21,6 +22,7 @@ export default function App() {
 
   useEffect(() => {
     refreshDocs()
+    getProviderInfo().then(setProvider).catch(() => {})
     return () => clearInterval(pollRef.current)
   }, [])
 
@@ -77,9 +79,21 @@ export default function App() {
 
   return (
     <div className="app">
-      <header>
-        <h1>📁 DocuChat</h1>
-        <p className="subtitle">Chat with your folder</p>
+      <header className="topbar">
+        <div>
+          <h1>📁 DocuChat</h1>
+          <p className="subtitle">Chat with your folder</p>
+        </div>
+        {provider && (
+          <span
+            className={`provider ${provider.provider}`}
+            title={`embeddings: ${provider.embeddingModel}\nchat: ${provider.chatModel}`}
+          >
+            <span className="dot" />
+            {provider.provider === 'ollama' ? 'Ollama' : 'Gemini'}
+            <span className="muted">· {provider.provider === 'ollama' ? 'local' : 'cloud'}</span>
+          </span>
+        )}
       </header>
 
       {error && <div className="error">{error}</div>}

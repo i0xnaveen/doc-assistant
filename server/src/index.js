@@ -10,6 +10,17 @@ app.use(cors())
 app.use(express.json({ limit: '2mb' }))
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }))
+
+// Active provider + models — powers the UI indicator.
+app.get('/api/provider', (_req, res) => {
+  const isOllama = config.provider === 'ollama'
+  res.json({
+    provider: config.provider,
+    embeddingModel: isOllama ? config.ollamaEmbeddingModel : config.geminiEmbeddingModel,
+    chatModel: isOllama ? config.ollamaChatModel : config.geminiChatModel,
+  })
+})
+
 app.use('/api/index', indexRouter)
 app.use('/api/chat', chatRouter)
 app.use('/api/documents', documentsRouter)
