@@ -1,0 +1,19 @@
+{
+  "user": "your-user-id",
+  "questions": [
+    {
+      "id": "q01",
+      "type": "natural",
+      "doc": "my-notes.pdf",
+      "question": "What is a deadlock?",
+      "evidence": "a phrase copied EXACTLY from the document, which the best chunk must contain"
+    },
+    {
+      "id": "q02",
+      "type": "unanswerable",
+      "doc": null,
+      "question": "What is the capital of France?",
+      "evidence": null
+    }
+  ]
+}

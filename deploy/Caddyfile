@@ -1,0 +1,8 @@
+# The public entrance. Caddy gets a free Let's Encrypt certificate for your domain, renews it by itself, redirects
+# http -> https, and forwards everything to the "web" container (nginx: the React app + the API proxy).
+# DOMAIN comes from the server's .env (for example: assistant.example.com).
+{$DOMAIN} {
+	reverse_proxy web:80 {
+		flush_interval -1   # send streamed answers (SSE) to the browser immediately, no buffering
+	}
+}

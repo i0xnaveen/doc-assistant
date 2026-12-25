@@ -1,0 +1,59 @@
+# Manual release to the EC2 server. Press "Run workflow" and choose which image tag to run:
+#   latest        the newest build of main
+#   sha-abc1234   a specific build: use this to roll back to an earlier release
+# Nothing deploys by itself. Needs the secrets listed in deploy/README.md (stored in the "production" environment).
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Image tag to deploy (latest, or sha-xxxxxxx to roll back)"
+        required: true
+        default: latest
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false  # never cut a running deploy in half
+
+permissions:
+  contents: read
+  packages: read  # the server pulls the images with this run's token
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production  # secrets live here; add required reviewers in GitHub if you want an approval step
+    env:
+      TAG: ${{ inputs.tag }}
+      SSH_USER: ${{ secrets.EC2_USER }}
+      SSH_HOST: ${{ secrets.EC2_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag
+        run: |
+          [[ "$TAG" =~ ^[A-Za-z0-9._-]{1,128}$ ]] || { echo "Invalid tag"; exit 1; }
+
+      - name: Set up SSH (the server's host key is pinned, so a fake server is refused)
+        env:
+          SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host server\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/deploy_key\n  StrictHostKeyChecking yes\n' \
+            "$SSH_HOST" "$SSH_USER" > ~/.ssh/config
+
+      - name: Upload the compose file and deploy script
+        run: scp docker-compose.yml deploy/remote-deploy.sh server:/opt/doc-assistant/
+
+      - name: Deploy
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          repo="${GITHUB_REPOSITORY,,}"
+          # The token goes over stdin, never on a command line, and is not saved on the server.
+          printf '%s\n' "$GHCR_TOKEN" | ssh server \
+            "bash /opt/doc-assistant/remote-deploy.sh ghcr.io/${repo}-api:${TAG} ghcr.io/${repo}-web:${TAG} ${GITHUB_ACTOR}"

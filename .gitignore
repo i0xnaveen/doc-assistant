@@ -1,0 +1,16 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+.env
+uploads/
+
+# Personal evaluation data (questions quote private documents): stays on this machine, never committed
+eval/questions.json
+eval/results/

@@ -1,0 +1,113 @@
+# Whole stack:   make setup   (writes .env)   &&   docker compose up --build
+# On a server the pipeline sets API_IMAGE / WEB_IMAGE to the images it pushed to the registry (see deploy/README.md).
+# Open http://localhost:8080   (first start downloads the models: a few GB, several minutes)
+# Just the database for local development:   docker compose up -d db
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: rag_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rag_password}   # set a random one in .env on a server
+      POSTGRES_DB: rag_db
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"   # only this machine can reach it
+    volumes:
+      - rag_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rag_user -d rag_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  ollama:                        # runs the embedding model you chose (profile "ollama", on by default in .env.example)
+    profiles: ["ollama"]
+    image: ollama/ollama:latest
+    volumes:
+      - ollama_models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  ollama-pull:                   # downloads the (fixed) embedding model once, then exits
+    profiles: ["ollama"]
+    image: ollama/ollama:latest
+    entrypoint: ["sh", "-c", "ollama pull qwen3-embedding:4b"]
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    volumes:
+      - ollama_models:/root/.ollama
+    depends_on:
+      ollama: { condition: service_healthy }
+    restart: "no"
+
+  api:                           # creates / updates the tables on start (see the Dockerfile), then serves
+    build: .
+    image: ${API_IMAGE:-doc-assistant-api}
+    env_file: ${ENV_FILE:-.env}
+    environment: &backend_env
+      DATABASE_URL: postgresql://rag_user:${POSTGRES_PASSWORD:-rag_password}@db:5432/rag_db
+      UPLOAD_DIR: /data/uploads
+      OLLAMA_HOST: ${OLLAMA_URL:-http://ollama:11434}   # set OLLAMA_URL to use an Ollama you already run
+    volumes:
+      - uploads:/data/uploads
+      - hf_cache:/data/hf
+    depends_on:
+      db: { condition: service_healthy }
+      ollama-pull: { condition: service_completed_successfully, required: false }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 180s     # loading the reranker model (first start: downloading it)
+    restart: unless-stopped
+
+  worker:                        # extracts, chunks and embeds uploaded files
+    build: .
+    image: ${API_IMAGE:-doc-assistant-api}
+    command: ["python", "-m", "app.worker"]
+    env_file: ${ENV_FILE:-.env}
+    environment: *backend_env
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      api: { condition: service_healthy }   # the API has created the tables by then
+      ollama-pull: { condition: service_completed_successfully, required: false }
+    restart: unless-stopped
+
+  web:                           # the React app + reverse proxy to the API
+    build: ./frontend
+    image: ${WEB_IMAGE:-doc-assistant-web}
+    ports:
+      - "${WEB_BIND:-0.0.0.0}:${WEB_PORT:-8080}:80"   # with the https profile, set WEB_BIND=127.0.0.1: only Caddy is public
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+  caddy:                         # HTTPS for your domain (profile "https"; see deploy/README.md)
+    profiles: ["https"]
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}   # set your real domain in .env
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data        # the certificates: keep them, Let's Encrypt limits how many it issues
+      - caddy_config:/config
+    depends_on:
+      - web
+    restart: unless-stopped
+
+volumes:
+  rag_db_data:
+  uploads:
+  ollama_models:
+  hf_cache:
+  caddy_data:
+  caddy_config:

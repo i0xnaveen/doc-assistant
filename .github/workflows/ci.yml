@@ -1,0 +1,114 @@
+# Checks every push and pull request. On main (and manual runs) it also builds the two Docker images and
+# pushes them to GitHub Container Registry. It never deploys: that is the separate, manual "Deploy" workflow.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Install dependencies (exactly as locked)
+        run: uv sync --frozen
+      - name: Python compiles and the app imports
+        env:
+          # Throwaway values: the app only needs them to start. No real secret is used in CI.
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+          JWT_SECRET: ci-only-secret-not-used-anywhere-else-0123456789
+        run: |
+          uv run python -m compileall -q app scripts
+          uv run python -c "import app.main, app.worker, app.graph.graph"
+
+  frontend:
+    name: Frontend checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
+  compose:
+    name: Compose file is valid
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ENV_FILE=.env.example docker compose config -q
+      - run: ENV_FILE=.env.example COMPOSE_PROFILES=ollama docker compose config -q
+
+  images:
+    name: Build ${{ matrix.name }} image
+    needs: [backend, frontend, compose]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write  # push to ghcr.io with the workflow's own token: no stored password
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: api   # also runs the worker and the migration job
+            context: .
+            file: Dockerfile
+          - name: web
+            context: ./frontend
+            file: frontend/Dockerfile
+    env:
+      PUSH: ${{ github.event_name != 'pull_request' }}  # pull requests build (to catch errors) but never publish
+    steps:
+      - uses: actions/checkout@v4
+      - name: Image name (registry names must be lowercase)
+        id: img
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}-${{ matrix.name }}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - name: Log in to ghcr.io
+        if: env.PUSH == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.img.outputs.name }}
+          tags: |
+            type=sha,format=short
+            type=raw,value=latest,enable={{is_default_branch}}
+      - name: Build (and push)
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          platforms: linux/amd64   # the EC2 instance type (t3) is x86
+          push: ${{ env.PUSH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}  # links the package to this repository
+          provenance: false
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
