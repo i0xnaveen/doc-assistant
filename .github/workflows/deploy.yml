@@ -46,8 +46,11 @@ jobs:
           printf 'Host server\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/deploy_key\n  StrictHostKeyChecking yes\n' \
             "$SSH_HOST" "$SSH_USER" > ~/.ssh/config
 
-      - name: Upload the compose file and deploy script
-        run: scp docker-compose.yml deploy/remote-deploy.sh server:/opt/doc-assistant/
+      - name: Upload the compose file, Caddyfile and deploy script
+        run: |
+          ssh server 'mkdir -p /opt/doc-assistant/deploy'
+          scp docker-compose.yml deploy/remote-deploy.sh server:/opt/doc-assistant/
+          scp deploy/Caddyfile server:/opt/doc-assistant/deploy/
 
       - name: Deploy
         env:

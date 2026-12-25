@@ -22,8 +22,11 @@ A 4 GB t3.medium does not fit them (set `RERANKER_PROVIDER=none` in the server's
 
 ### 2. AWS: launch the server
 1. EC2 → Launch instance: **Ubuntu 24.04**, **t3.large**, **30 GB gp3**, and create a key pair (keep the `.pem` file safe).
-2. Security group: allow **22 (SSH) from your own IP only**, and **80 and 443 from anywhere** (Let's Encrypt must reach port 80
-   to issue the certificate, and your visitors need 443). Do not open 5432, 8000, 8080 or 11434: nothing else should be public.
+2. Security group: allow **22 (SSH), 80 and 443 from anywhere** (Let's Encrypt must reach port 80 to issue the certificate,
+   your visitors need 443, and the Deploy workflow connects over SSH from GitHub's servers, whose addresses change and cannot
+   be listed). Port 22 open to the world is acceptable here because the server accepts **keys only** (no passwords, the Ubuntu
+   default) and the host key is pinned. Do not open 5432, 8000, 8080 or 11434: nothing else should be public.
+   Tighter alternative: keep 22 on your own IP, open it for the length of a deploy only, and close it afterwards.
 3. Allocate an **Elastic IP** and attach it, so the address survives a restart.
 
 ### 3. Point your domain at the server
